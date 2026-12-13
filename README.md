@@ -7,38 +7,30 @@ services, pipelines, and agent runtimes. The CLI owns the local user workflow:
 workspace init, workload manifests, runs, agent sessions, and deployment asset
 generation.
 
-## Install
+## Try the demo agent
+
+Use Git, uv and Docker with Compose. The PyPI release 0.3.1 lacks
+`moira up`. This command replaces any existing uv installation of the CLI
+with a tested revision that binds local services to 127.0.0.1. No provider key is needed.
 
 ```bash
-uv tool install moiraweave-cli
-moira --help
-```
-
-This install command uses PyPI. PyPI is not required by the MoiraWeave runtime
-once the CLI has generated or started the stack: API Gateway, worker, UI,
-storage services, workloads, and the Helm chart run from GHCR images. If PyPI is
-not available, use a local checkout with `uv tool install .` from this
-repository, or run the published CLI image when operating from CI or Kubernetes:
-`ghcr.io/moiraweave-labs/moiraweave-cli:latest`.
-
-## Quickstart
-
-```bash
+uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@ce2987d1df9dd62719e22ce5fbec80a3f381c1b3
 mkdir my-moiraweave-workspace
 cd my-moiraweave-workspace
 moira up
-moira agent chat demo-agent "hello from the CLI" --watch
+moira agent chat demo-agent "hello" --watch
 ```
 
-`moira up` initializes the workspace if needed, creates a no-secret demo agent
-when there are no workloads, writes a local `docker-compose.yml` with the Ops
-dashboard enabled, generates workload Compose services, runs `moira doctor`,
-starts API, worker, storage, UI, and workloads, waits for API and UI readiness,
-and registers local deployment records. The dashboard is available at
-`http://localhost:3000`.
-Open `http://localhost:3000/agents` after sign-in to land directly in the
-agent console; the first agent and any existing session are selected
-automatically.
+Open [Agent Console](http://localhost:3000/agents) with `admin` /
+`demo-password` for local testing. The demo echoes the message and writes
+`demo-reply.json`. Open the run to inspect its events and artifact.
+
+Run `moira doctor` to diagnose startup issues. To stop the demo and retain
+its data, run this from the workspace. Restart with `moira up`.
+
+```bash
+docker compose -f docker-compose.yml -f .moiraweave/deploy/docker-compose.workloads.yml down
+```
 
 Use `moira doctor` whenever the local stack does not start cleanly:
 
