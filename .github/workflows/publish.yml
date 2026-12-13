@@ -3,15 +3,22 @@ name: Publish to PyPI
 on:
   release:
     types: [published]
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to upload
+        required: true
+        type: string
+
+concurrency:
+  group: pypi-${{ inputs.tag || github.event.release.tag_name }}
 
 permissions:
   contents: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
   PYTHON_VERSION: "3.13"
 
 jobs:
@@ -20,10 +27,21 @@ jobs:
     runs-on: ubuntu-24.04
     environment: publish
     permissions:
+      contents: read
       id-token: write
     steps:
+      - name: Verify published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
 
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         uses: actions/setup-python@v6
@@ -34,7 +52,10 @@ jobs:
         uses: astral-sh/setup-uv@v8.2.0
 
       - name: Build package
-        run: uv build
+        run: |
+          test "v$(uv version --short)" = "$TAG"
+          uv build
+          uv tool run --from dist/*.whl moira up --help
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

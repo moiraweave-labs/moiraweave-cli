@@ -42,7 +42,15 @@ def _run_moira(
     timeout: int,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["uv", "run", "moira", *args],
+        [
+            "uv",
+            "run",
+            "--frozen",
+            "--project",
+            str(Path(__file__).resolve().parents[1]),
+            "moira",
+            *args,
+        ],
         cwd=workspace,
         env=env,
         capture_output=True,
@@ -61,6 +69,7 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
     workspace.mkdir()
     env = {
         **os.environ,
+        "COMPOSE_PROJECT_NAME": f"moira-e2e-{os.getpid()}",
         "MOIRAWEAVE_UI_PORT": "3100",
         "API_GATEWAY_PORT": "8100",
         "POSTGRES_PORT": "55432",
@@ -86,7 +95,7 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         image for image in required_images if not _image_available(image, env)
     ]
     if missing_images:
-        pytest.skip(
+        pytest.fail(
             "required onboarding images are not locally available or pullable: "
             + ", ".join(missing_images)
         )
@@ -157,7 +166,7 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         assert "demo-reply.json" in artifacts.stdout
     finally:
         subprocess.run(
-            ["docker", "compose", "down", "--volumes"],
+            ["docker", "compose", "down", "--volumes", "--remove-orphans"],
             cwd=workspace,
             env=env,
             capture_output=True,

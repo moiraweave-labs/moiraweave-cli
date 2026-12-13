@@ -57,7 +57,7 @@ environments:
 services:
   api-gateway:
     ports:
-      - "${API_GATEWAY_PORT:-8000}:8000"
+      - "127.0.0.1:${API_GATEWAY_PORT:-8000}:8000"
   ui:
     ports:
       - "${MOIRAWEAVE_UI_PORT:-3000}:80"
@@ -408,8 +408,8 @@ def test_render_compose_supports_multiple_real_agent_templates(
 
     services = compose["services"]
     assert set(services) == {"hermes", "openclaw"}
-    assert services["hermes"]["ports"] == ["8642:8642"]
-    assert services["openclaw"]["ports"] == ["18789:18789"]
+    assert services["hermes"]["ports"] == ["127.0.0.1:8642:8642"]
+    assert services["openclaw"]["ports"] == ["127.0.0.1:18789:18789"]
     assert services["hermes"]["environment"]["OPENAI_API_KEY"] == (
         "${OPENAI_API_KEY:?set OPENAI_API_KEY}"
     )
@@ -467,7 +467,7 @@ def test_doctor_report_detects_duplicate_compose_ports(
 services:
   agent:
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 """.strip(),
         encoding="utf-8",
     )
@@ -508,7 +508,7 @@ services:
   api-gateway:
     image: ghcr.io/test/api-gateway:latest
     ports:
-      - "${API_GATEWAY_PORT:-8000}:8000"
+      - "127.0.0.1:${API_GATEWAY_PORT:-8000}:8000"
 """.strip(),
         encoding="utf-8",
     )
@@ -560,7 +560,7 @@ services:
   api-gateway:
     image: ghcr.io/test/private-api-gateway:latest
     ports:
-      - "${API_GATEWAY_PORT:-8000}:8000"
+      - "127.0.0.1:${API_GATEWAY_PORT:-8000}:8000"
 """.strip(),
         encoding="utf-8",
     )

@@ -1528,6 +1528,7 @@ def _published_host_port(raw_port: Any, repo_root: pathlib.Path) -> int | None:
         return raw_port
     if not isinstance(raw_port, str):
         return None
+    raw_port = raw_port.removeprefix("127.0.0.1:")
     if raw_port.startswith("${") and "}" in raw_port:
         host_part = raw_port[: raw_port.index("}") + 1]
     else:
@@ -2209,7 +2210,7 @@ def _render_local_workload_compose(
                 port = port_def.get("port")
                 target = port_def.get("targetPort") or port
                 if port and target:
-                    ports.append(f"{port}:{target}")
+                    ports.append(f"127.0.0.1:{port}:{target}")
             if ports:
                 service["ports"] = ports
 

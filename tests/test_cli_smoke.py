@@ -18,8 +18,8 @@ def repo_root() -> Path:
 
 
 @pytest.fixture
-def cli_command() -> list[str]:
-    return ["uv", "run", "--frozen", "moira"]
+def cli_command(repo_root: Path) -> list[str]:
+    return ["uv", "run", "--frozen", "--project", str(repo_root), "moira"]
 
 
 @pytest.fixture
@@ -427,7 +427,10 @@ class TestCLIWorkloads:
             "${MOIRAWEAVE_UI_IMAGE:-ghcr.io/moiraweave-labs/moiraweave-ui:latest}"
         )
         assert "profiles" not in ui
-        assert ui["ports"] == ["${MOIRAWEAVE_UI_PORT:-3000}:80"]
+        assert ui["ports"] == ["127.0.0.1:${MOIRAWEAVE_UI_PORT:-3000}:80"]
+        for service in compose["services"].values():
+            for port in service.get("ports", []):
+                assert port.startswith("127.0.0.1:")
         assert ui["networks"] == ["moiraweave-net"]
         assert compose["networks"]["moiraweave-net"]["name"] == "moiraweave-net"
 

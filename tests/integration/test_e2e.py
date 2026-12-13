@@ -13,7 +13,15 @@ def _run(
     args: list[str], cwd: Path, *, expect_rc: int = 0
 ) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
-        ["uv", "run", "moira", *args],
+        [
+            "uv",
+            "run",
+            "--frozen",
+            "--project",
+            str(Path(__file__).resolve().parents[2]),
+            "moira",
+            *args,
+        ],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -216,8 +224,8 @@ class TestDeployGeneration:
         assert {"hermes", "openclaw"} <= set(parsed["services"])
         assert parsed["services"]["hermes"]["networks"] == ["moiraweave-net"]
         assert parsed["services"]["openclaw"]["networks"] == ["moiraweave-net"]
-        assert parsed["services"]["hermes"]["ports"] == ["8642:8642"]
-        assert parsed["services"]["openclaw"]["ports"] == ["18789:18789"]
+        assert parsed["services"]["hermes"]["ports"] == ["127.0.0.1:8642:8642"]
+        assert parsed["services"]["openclaw"]["ports"] == ["127.0.0.1:18789:18789"]
 
     def test_deploy_k8s_generates_values(self, workspace: Path) -> None:
         _run(

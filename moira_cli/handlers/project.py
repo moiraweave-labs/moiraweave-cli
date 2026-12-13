@@ -27,7 +27,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     networks:
       - moiraweave-net
     volumes:
@@ -45,7 +45,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-moiraweave}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moiraweave-dev}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     networks:
       - moiraweave-net
     volumes:
@@ -59,7 +59,7 @@ services:
   qdrant:
     image: qdrant/qdrant:v1.9.2
     ports:
-      - "${QDRANT_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
     networks:
       - moiraweave-net
     volumes:
@@ -98,7 +98,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${API_GATEWAY_PORT:-8000}:8000"
+      - "127.0.0.1:${API_GATEWAY_PORT:-8000}:8000"
     env_file:
       - .env
     environment:
@@ -123,7 +123,7 @@ services:
       api-gateway:
         condition: service_started
     ports:
-      - "${MOIRAWEAVE_UI_PORT:-3000}:80"
+      - "127.0.0.1:${MOIRAWEAVE_UI_PORT:-3000}:80"
     environment:
       API_PROXY_PASS: http://api-gateway:8000
     networks:
