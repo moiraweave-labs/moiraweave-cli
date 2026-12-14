@@ -1,11 +1,12 @@
 # MoiraWeave CLI
 
-Developer CLI for creating and operating MoiraWeave workspaces.
+Create a workspace, start the platform and send your first message from
+the terminal. The dashboard shares the same run history, so a teammate
+can inspect a failed job without reproducing it.
 
-MoiraWeave is a self-hosted operations platform for AI workloads: model
-services, pipelines, and agent runtimes. The CLI owns the local user workflow:
-workspace init, workload manifests, runs, agent sessions, and deployment asset
-generation.
+[Command walkthrough](https://moiraweave-labs.github.io/moiraweave-docs/quickstart/) · [Connect a local model](https://moiraweave-labs.github.io/moiraweave-docs/local-assistant/)
+
+![Run history for the demo agent and a local Ollama assistant](assets/runs.png)
 
 ## Try the demo agent
 
@@ -22,8 +23,10 @@ moira agent chat demo-agent "hello" --watch
 ```
 
 Open [Agent Console](http://localhost:3000/agents) with `admin` /
-`demo-password` for local testing. The demo echoes the message and writes
-`demo-reply.json`. Open the run to inspect its events and artifact.
+`demo-password` for local testing. The demo echoes the message and registers metadata for
+`demo-reply.json`. Choose **Inspect** to see events and artifact details.
+
+For a model-generated reply, [connect Ollama](https://moiraweave-labs.github.io/moiraweave-docs/local-assistant/).
 
 Run `moira doctor` to diagnose startup issues. To stop the demo and retain
 its data, run this from the workspace. Restart with `moira up`.

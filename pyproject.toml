@@ -19,6 +19,9 @@ dependencies = [
 [project.scripts]
 moira = "moira_cli.main:app"
 
+[tool.setuptools.packages.find]
+include = ["moira_cli", "moira_cli.*"]
+
 [tool.uv]
 package = true
 
