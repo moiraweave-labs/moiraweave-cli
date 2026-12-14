@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import os
 import pathlib
@@ -4003,9 +4004,105 @@ def deploy_controller_run(
         raise typer.Exit(code=1)
 
 
+def _local_api_url(root: pathlib.Path, override: str | None) -> str:
+    return override or f"http://localhost:{_env_int(root, 'API_GATEWAY_PORT', 8000)}"
+
+
+def _local_compose(root: pathlib.Path) -> list[str]:
+    if not (root / "docker-compose.yml").is_file():
+        _exit_with_error("Missing docker-compose.yml in the MoiraWeave workspace.")
+    command = ["docker", "compose", "-f", "docker-compose.yml"]
+    workloads = _deploy_root(root) / "docker-compose.workloads.yml"
+    if workloads.is_file():
+        command.extend(["-f", str(workloads)])
+    return command
+
+
+def _wait_for_local_stack(
+    repo_root: pathlib.Path, api_url: str, wait_timeout: int, ui_wait_timeout: int
+) -> int:
+    if not _wait_for_api_ready(api_url, wait_timeout):
+        _exit_with_error(
+            f"API gateway did not become ready within {wait_timeout}s",
+            hint="Run `docker compose logs api-gateway worker`.",
+        )
+
+    ui_port = _env_int(repo_root, "MOIRAWEAVE_UI_PORT", 3000)
+    ui_url = f"http://localhost:{ui_port}/agents"
+    if ui_wait_timeout > 0:
+        ui_ready, ui_message = _wait_for_url_reachable(ui_url, ui_wait_timeout)
+        if ui_ready:
+            ui.success(f"UI is reachable at {ui_url} ({ui_message})")
+        else:
+            ui.warning(
+                f"UI did not respond within {ui_wait_timeout}s ({ui_message}). "
+                "The stack is still running; inspect `docker compose logs ui`."
+            )
+
+    return ui_port
+
+
+@app.command()
+def down() -> None:
+    """Remove local Compose containers and networks, keeping named data volumes."""
+    root = _repo_root()
+    _run_command([*_local_compose(root), "down", "--remove-orphans"], cwd=root)
+    ui.success(
+        "Local stack stopped. Data volumes retained. Run moira up to start again."
+    )
+
+
+def _refresh_stack(api_url: str | None, wait_timeout: int, *, upgrade: bool) -> None:
+    root = _repo_root()
+    compose = _local_compose(root)
+    if not (_deploy_root(root) / "docker-compose.workloads.yml").is_file():
+        _exit_with_error(
+            "Missing generated workload configuration.", hint="Run moira up first."
+        )
+    if upgrade:
+        running = _run_command(
+            [*compose, "ps", "--services", "--status", "running"], cwd=root
+        )
+        if not {"postgres", "redis", "qdrant"}.issubset(running.splitlines()):
+            _exit_with_error(
+                "Platform dependencies are stopped.", hint="Run moira up first."
+            )
+        services = ["api-gateway", "worker", "ui"]
+        ui.info("Pulling the configured gateway, worker and UI images...")
+        _run_command([*compose, "pull", *services], cwd=root)
+        args = ["up", "-d", "--no-deps", *services]
+    else:
+        args = ["up", "-d", "--force-recreate"]
+    _run_command([*compose, *args], cwd=root)
+    _wait_for_local_stack(root, _local_api_url(root, api_url), wait_timeout, 45)
+    ui.success("Platform images updated." if upgrade else "Local stack restarted.")
+
+
+@app.command()
+def restart(
+    api_url: str | None = typer.Option(None, help="Override the local gateway URL."),
+    wait_timeout: int = typer.Option(
+        90, min=1, help="Seconds to wait for the gateway."
+    ),
+) -> None:
+    """Recreate the stack from the last generated configuration, retaining data."""
+    _refresh_stack(api_url, wait_timeout, upgrade=False)
+
+
+@app.command()
+def upgrade(
+    api_url: str | None = typer.Option(None, help="Override the local gateway URL."),
+    wait_timeout: int = typer.Option(
+        90, min=1, help="Seconds to wait for the gateway."
+    ),
+) -> None:
+    """Refresh gateway, worker and UI images on a running stack. Back up first."""
+    _refresh_stack(api_url, wait_timeout, upgrade=True)
+
+
 @app.command()
 def up(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str | None = typer.Option(None, help="Gateway API base URL."),
     wait_timeout: int = typer.Option(
         90,
         "--wait-timeout",
@@ -4075,6 +4172,7 @@ def up(
         )
         repo_root = pathlib.Path.cwd().resolve()
 
+    api_url = _local_api_url(repo_root, api_url)
     manifests = _load_workload_manifests(repo_root)
     selected_agent = agent_template if isinstance(agent_template, str) else "demo-agent"
     template_agent_name = agent_name if isinstance(agent_name, str) else None
@@ -4128,38 +4226,11 @@ def up(
 
     ui.info("Starting local platform, UI, and workload services...")
     compose_output = _run_command(
-        [
-            "docker",
-            "compose",
-            "-f",
-            "docker-compose.yml",
-            "-f",
-            str(output),
-            "up",
-            "-d",
-        ],
-        cwd=repo_root,
+        [*_local_compose(repo_root), "up", "-d"], cwd=repo_root
     )
     if compose_output:
         ui.info(compose_output)
-
-    if not _wait_for_api_ready(api_url, wait_timeout):
-        _exit_with_error(
-            f"API gateway did not become ready within {wait_timeout}s",
-            hint="Run `docker compose logs api-gateway worker`.",
-        )
-
-    ui_port = _env_int(repo_root, "MOIRAWEAVE_UI_PORT", 3000)
-    ui_url = f"http://localhost:{ui_port}/agents"
-    if ui_wait_timeout > 0:
-        ui_ready, ui_message = _wait_for_url_reachable(ui_url, ui_wait_timeout)
-        if ui_ready:
-            ui.success(f"UI is reachable at {ui_url} ({ui_message})")
-        else:
-            ui.warning(
-                f"UI did not respond within {ui_wait_timeout}s ({ui_message}). "
-                "The stack is still running; inspect `docker compose logs ui`."
-            )
+    ui_port = _wait_for_local_stack(repo_root, api_url, wait_timeout, ui_wait_timeout)
 
     if register:
         previous_token = os.environ.get("MOIRA_TOKEN")
@@ -4242,9 +4313,7 @@ def init(
 
 def _version_callback(value: bool) -> None:
     if value:
-        version = (
-            (pathlib.Path(__file__).parent.parent / "version.txt").read_text().strip()
-        )
+        version = importlib.metadata.version("moiraweave-cli")
         console.print(f"MoiraWeave CLI version {version}")
         raise typer.Exit()
 
