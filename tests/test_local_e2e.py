@@ -66,7 +66,6 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         pytest.skip("set MOIRAWEAVE_LOCAL_E2E=1 to run the Docker onboarding E2E")
 
     workspace = tmp_path / "workspace"
-    workspace.mkdir()
     env = {
         **os.environ,
         "COMPOSE_PROJECT_NAME": f"moira-e2e-{os.getpid()}",
@@ -104,6 +103,19 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
             + ", ".join(missing_images)
         )
 
+    setup = _run_moira(
+        tmp_path, env, ["setup", str(workspace), "--defaults"], timeout=30
+    )
+    assert setup.returncode == 0, setup.stdout + setup.stderr
+    for key in (
+        "API_GATEWAY_PORT",
+        "MOIRAWEAVE_UI_PORT",
+        "POSTGRES_PORT",
+        "REDIS_PORT",
+        "QDRANT_PORT",
+    ):
+        env.pop(key)
+        restore_env.pop(key)
     try:
         up = _run_moira(
             workspace,
@@ -122,8 +134,6 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
                 "demo-agent",
                 "hello from e2e",
                 "--watch",
-                "--api-url",
-                "http://localhost:8100",
             ],
             timeout=180,
         )
@@ -141,8 +151,6 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
                 "demo-agent",
                 "--limit",
                 "1",
-                "--api-url",
-                "http://localhost:8100",
             ],
             timeout=30,
         )
@@ -187,7 +195,7 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         events = _run_moira(
             workspace,
             env,
-            ["run", "events", run_id, "--api-url", "http://localhost:8100"],
+            ["run", "events", run_id],
             timeout=30,
         )
         assert events.returncode == 0, events.stdout + events.stderr
@@ -196,7 +204,7 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         artifacts = _run_moira(
             workspace,
             env,
-            ["run", "artifacts", run_id, "--api-url", "http://localhost:8100"],
+            ["run", "artifacts", run_id],
             timeout=30,
         )
         assert artifacts.returncode == 0, artifacts.stdout + artifacts.stderr

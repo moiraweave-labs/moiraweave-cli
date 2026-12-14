@@ -25,7 +25,7 @@ from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.syntax import Syntax
 
-from moira_cli import backups
+from moira_cli import backups, setup as onboarding
 from moira_cli.commands import find_repo_root
 from moira_cli.commands import flow as flow_command_module
 from moira_cli.commands.project import ProjectInitCommand
@@ -37,13 +37,7 @@ from moira_cli.ui import get_ui
 DEFAULT_API_URL = "http://localhost:8000"
 _TERMINAL_RUN_STATES = {"succeeded", "failed", "canceled", "lost"}
 _DOCTOR_STATUS_ORDER = {"ok": 0, "warning": 1, "error": 2}
-_LOCAL_PLATFORM_PORTS = {
-    "api-gateway": ("API_GATEWAY_PORT", 8000),
-    "ui": ("MOIRAWEAVE_UI_PORT", 3000),
-    "postgres": ("POSTGRES_PORT", 5432),
-    "redis": ("REDIS_PORT", 6379),
-    "qdrant": ("QDRANT_PORT", 6333),
-}
+_LOCAL_PLATFORM_PORTS = onboarding.PLATFORM_PORTS
 _FATAL_IMAGE_ERROR_MARKERS = (
     "authentication required",
     "denied",
@@ -562,6 +556,19 @@ def _maybe_repo_root() -> pathlib.Path | None:
         return find_repo_root()
     except FileNotFoundError:
         return None
+
+
+def _default_gateway() -> str:
+    root = _maybe_repo_root()
+    return _local_api_url(root, None) if root else DEFAULT_API_URL
+
+
+def _gateway_option() -> Any:
+    return typer.Option(
+        _default_gateway,
+        show_default="workspace port or 8000",
+        help="Gateway API base URL.",
+    )
 
 
 def _is_local_api_url(api_url: str) -> bool:
@@ -2691,7 +2698,7 @@ def workload_show(name: str = typer.Argument(..., help="Workload name.")) -> Non
 @workload_app.command("deploy")
 def workload_deploy(
     name: str = typer.Argument(..., help="Workload name."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Register one workload manifest with the API gateway."""
     repo_root = _repo_root()
@@ -2705,7 +2712,7 @@ def workload_deploy(
 @workload_app.command("status")
 def workload_status(
     name: str = typer.Argument(..., help="Workload name."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Show API-visible workload health, deployments, and recent runs."""
     workload = _request_json("GET", f"{api_url}/v1/workloads/{name}")
@@ -2725,7 +2732,7 @@ def workload_preflight(
         help="Deployment target to validate: local, kubernetes/k8s, or external.",
     ),
     env: str = typer.Option("local", "--env", help="Deployment environment."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(
         False,
         "--json",
@@ -2844,7 +2851,7 @@ def secrets_list(
 
 @env_app.command("list")
 def environment_list(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List deployment environments visible to the current credential."""
@@ -2866,7 +2873,7 @@ def environment_list(
 
 @security_app.command("me")
 def security_me(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """Show the authenticated subject, role, credential, and team scope."""
@@ -2899,7 +2906,7 @@ def security_bootstrap_admin(
         help="Initial admin password, minimum 12 characters.",
     ),
     display_name: str | None = typer.Option(None, "--display-name"),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Create the first admin when demo auth is disabled."""
     response = _request_json(
@@ -2919,7 +2926,7 @@ def security_bootstrap_admin(
 
 @security_user_app.command("list")
 def security_user_list(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List local MoiraWeave users."""
@@ -2953,7 +2960,7 @@ def security_user_create(
     ),
     role: str = typer.Option("operator", "--role", help="admin, operator, or viewer."),
     display_name: str | None = typer.Option(None, "--display-name"),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Create or update a persistent user."""
     response = _request_json(
@@ -2975,7 +2982,7 @@ def security_user_update(
     subject: str = typer.Argument(..., help="Login subject to update."),
     role: str | None = typer.Option(None, "--role", help="admin, operator, or viewer."),
     display_name: str | None = typer.Option(None, "--display-name"),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Update mutable user metadata without changing credentials."""
     if role is None and display_name is None:
@@ -3008,7 +3015,7 @@ def security_user_password_change(
         confirmation_prompt=True,
         help="New password, minimum 12 characters.",
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Change your own persistent user password."""
     response = _request_json(
@@ -3033,7 +3040,7 @@ def security_user_password_reset(
         confirmation_prompt=True,
         help="New password, minimum 12 characters.",
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Reset a user password as an admin."""
     response = _request_json(
@@ -3048,7 +3055,7 @@ def security_user_password_reset(
 @security_user_app.command("disable")
 def security_user_disable(
     subject: str = typer.Argument(..., help="Login subject to disable."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Disable a user without deleting audit metadata."""
     response = _request_json("DELETE", f"{api_url}/auth/users/{subject}")
@@ -3059,7 +3066,7 @@ def security_user_disable(
 @security_user_app.command("enable")
 def security_user_enable(
     subject: str = typer.Argument(..., help="Login subject to enable."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Enable a disabled user."""
     response = _request_json("POST", f"{api_url}/auth/users/{subject}/enable")
@@ -3069,7 +3076,7 @@ def security_user_enable(
 
 @security_team_app.command("list")
 def security_team_list(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List teams."""
@@ -3094,7 +3101,7 @@ def security_team_create(
     team_id: str = typer.Argument(..., help="Stable team id."),
     name: str = typer.Argument(..., help="Display name."),
     description: str | None = typer.Option(None, "--description"),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Create or update a team."""
     response = _request_json(
@@ -3111,7 +3118,7 @@ def security_team_update(
     team_id: str = typer.Argument(..., help="Stable team id."),
     name: str | None = typer.Option(None, "--name", help="Display name."),
     description: str | None = typer.Option(None, "--description"),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Update team metadata."""
     if name is None and description is None:
@@ -3128,7 +3135,7 @@ def security_team_update(
 @security_team_app.command("members")
 def security_team_members(
     team_id: str = typer.Argument(..., help="Team id."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List members in a team."""
@@ -3153,7 +3160,7 @@ def security_team_add_member(
     team_id: str = typer.Argument(..., help="Team id."),
     subject: str = typer.Argument(..., help="User subject."),
     role: str = typer.Option("operator", "--role", help="admin, operator, or viewer."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Add or update a team member."""
     response = _request_json(
@@ -3169,7 +3176,7 @@ def security_team_add_member(
 def security_team_remove_member(
     team_id: str = typer.Argument(..., help="Team id."),
     subject: str = typer.Argument(..., help="User subject."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Remove a member from a team."""
     response = _request_json(
@@ -3182,7 +3189,7 @@ def security_team_remove_member(
 
 @security_api_key_app.command("list")
 def security_api_key_list(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List API key metadata without secret values."""
@@ -3210,7 +3217,7 @@ def security_api_key_create(
     subject: str = typer.Argument(..., help="Subject represented by the key."),
     role: str = typer.Option("operator", "--role", help="admin, operator, or viewer."),
     team_id: str | None = typer.Option(None, "--team-id", help="Optional team scope."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Create an API key and print its one-time secret."""
     response = _request_json(
@@ -3231,7 +3238,7 @@ def security_api_key_create(
 @security_api_key_app.command("rotate")
 def security_api_key_rotate(
     key_id: str = typer.Argument(..., help="API key id to rotate."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Rotate an API key and print the replacement one-time secret."""
     response = _request_json("POST", f"{api_url}/auth/api-keys/{key_id}/rotate")
@@ -3243,7 +3250,7 @@ def security_api_key_rotate(
 @security_api_key_app.command("revoke")
 def security_api_key_revoke(
     key_id: str = typer.Argument(..., help="API key id to revoke."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Revoke an API key."""
     response = _request_json("DELETE", f"{api_url}/auth/api-keys/{key_id}")
@@ -3257,7 +3264,7 @@ def run_submit(
     input_data: str = typer.Option("{}", "--input", help="Input JSON or @file path."),
     watch: bool = typer.Option(False, "--watch"),
     timeout: int = typer.Option(3600, "--timeout", min=1),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Submit a run to a workload."""
     response = _request_json(
@@ -3281,7 +3288,7 @@ def run_list(
     ),
     limit: int = typer.Option(50, "--limit", min=1, max=200),
     offset: int = typer.Option(0, "--offset", min=0),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """List runs visible to the current subject."""
     params = {
@@ -3300,7 +3307,7 @@ def run_list(
 def run_watch(
     run_id: str = typer.Argument(..., help="Run ID."),
     timeout: int = typer.Option(3600, "--timeout", min=1),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Watch a run until it reaches a terminal state."""
     _watch_run(run_id, api_url, timeout)
@@ -3309,7 +3316,7 @@ def run_watch(
 @run_app.command("cancel")
 def run_cancel(
     run_id: str = typer.Argument(..., help="Run ID."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Request cooperative cancellation for a run."""
     response = _request_json("POST", f"{api_url}/v1/runs/{run_id}/cancel")
@@ -3319,7 +3326,7 @@ def run_cancel(
 @run_app.command("events")
 def run_events(
     run_id: str = typer.Argument(..., help="Run ID."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Show stored events for a run."""
     response = _request_json("GET", f"{api_url}/v1/runs/{run_id}/events")
@@ -3332,7 +3339,7 @@ def run_artifacts(
     env: str | None = typer.Option(
         None, "--env", help="Filter by deployment environment."
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """List artifacts for a run."""
     if env:
@@ -3348,7 +3355,7 @@ def run_artifacts(
 @run_dead_letter_app.command("list")
 def run_dead_letter_list(
     limit: int = typer.Option(50, "--limit", min=1, max=200),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """List failed run dispatch messages from the dead-letter stream."""
@@ -3374,7 +3381,7 @@ def run_dead_letter_list(
 @run_dead_letter_app.command("purge")
 def run_dead_letter_purge(
     message_id: str = typer.Argument(..., help="Dead-letter stream message ID."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Delete one dead-letter entry after inspection."""
     response = _request_json("DELETE", f"{api_url}/v1/runs/dead-letter/{message_id}")
@@ -3385,7 +3392,7 @@ def run_dead_letter_purge(
 @run_dead_letter_app.command("replay")
 def run_dead_letter_replay(
     message_id: str = typer.Argument(..., help="Dead-letter stream message ID."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Replay one dead-letter entry after fixing the root cause."""
     response = _request_json(
@@ -3406,7 +3413,7 @@ def ops_alerts(
     scope: str = typer.Option(
         "mine", "--scope", help="mine or all. all requires admin."
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
 ) -> None:
     """Show actionable platform operations alerts."""
@@ -3438,7 +3445,7 @@ def doctor(
         "--target",
         help="Deployment target to diagnose. Currently supports local.",
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     json_output: bool = typer.Option(
         False,
         "--json",
@@ -3461,7 +3468,7 @@ def doctor(
 def agent_session_create(
     agent: str = typer.Argument(..., help="Agent workload name."),
     metadata: str = typer.Option("{}", "--metadata", help="Metadata JSON."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Create an agent session."""
     response = _create_agent_session(agent, metadata=metadata, api_url=api_url)
@@ -3503,7 +3510,7 @@ def agent_session_message(
     message: str = typer.Argument(..., help="Message text."),
     context: str = typer.Option("{}", "--context", help="Context JSON."),
     watch: bool = typer.Option(False, "--watch"),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Send a message to an agent session."""
     response = _send_agent_session_message(
@@ -3536,7 +3543,7 @@ def agent_chat(
     ),
     context: str = typer.Option("{}", "--context", help="Message context JSON."),
     watch: bool = typer.Option(False, "--watch", help="Watch the associated run."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Create a session if needed, send one message, and print the response."""
     active_session_id = session_id
@@ -3570,7 +3577,7 @@ def agent_channel_message(
     channel: str = typer.Argument(..., help="Inbound channel name."),
     external_user_id: str = typer.Argument(..., help="External channel user id."),
     message: str = typer.Argument(..., help="Message text."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Simulate an inbound Telegram/Slack/Discord/Webhook message."""
     response = _request_json(
@@ -3589,7 +3596,7 @@ def agent_channel_message(
 def agent_session_history(
     agent: str = typer.Argument(..., help="Agent workload name."),
     session_id: str = typer.Argument(..., help="Session ID."),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Show messages for an agent session."""
     response = _request_json(
@@ -3607,7 +3614,7 @@ def deploy_local(
         "--register",
         help="Register workloads and local deployment records in the API.",
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Generate local Docker Compose services from workload manifests."""
     repo_root = _repo_root()
@@ -3655,7 +3662,7 @@ def deploy_k8s(
         "--register",
         help="Register workloads and Kubernetes deployment records in the API.",
     ),
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
 ) -> None:
     """Generate Helm values from workload manifests."""
     repo_root = _repo_root()
@@ -3914,7 +3921,7 @@ def _run_deployment_controller_once(
 
 @deploy_controller_app.command("run")
 def deploy_controller_run(
-    api_url: str = typer.Option(DEFAULT_API_URL, help="Gateway API base URL."),
+    api_url: str = _gateway_option(),
     env: str = typer.Option("dev", "--env", help="Deployment environment to watch."),
     target: str = typer.Option(
         "kubernetes",
@@ -4320,6 +4327,54 @@ def up(
             ),
         ],
     )
+
+
+@app.command()
+def setup(
+    directory: pathlib.Path = typer.Argument(
+        pathlib.Path("my-moiraweave-workspace"), help="New workspace directory."
+    ),
+    defaults: bool = typer.Option(
+        False, "--defaults", help="Use available ports without prompting."
+    ),
+    endpoint: str | None = typer.Option(
+        None,
+        "--agent-endpoint",
+        help="Existing generic HTTP agent base URL instead of the demo.",
+    ),
+) -> None:
+    """Prepare a new local workspace without starting Docker or downloading models."""
+    root = directory.absolute()
+    if root.exists() or root.is_symlink():
+        _exit_with_error(
+            "Choose a new directory. Existing workspaces can use moira up."
+        )
+    try:
+        if (
+            not defaults
+            and endpoint is None
+            and not typer.confirm(
+                "Start with the echo demo? Choose no to connect an existing HTTP agent",
+                default=True,
+            )
+        ):
+            endpoint = typer.prompt("Agent base URL reachable from Docker")
+        if endpoint is not None:
+            onboarding.validate_endpoint(endpoint)
+        template = "external-agent" if endpoint is not None else "demo-agent"
+        ports = onboarding.plan_ports(defaults)
+        typer.echo(f"Workspace: {root}\nAgent: {template}")
+        for key, port in ports.items():
+            typer.echo(f"  {key}={port}")
+        if not defaults:
+            typer.confirm("Create this workspace", default=True, abort=True)
+        onboarding.initialize(root, ports)
+        _ensure_agent_template(root, template, endpoint=endpoint)
+    except (ValueError, OSError) as exc:
+        _exit_with_error(f"Setup failed: {exc}")
+    ui.success("Workspace ready. No services started.")
+    typer.echo(f"Run moira up inside {root}")
+    typer.echo(f"Then open http://localhost:{ports['MOIRAWEAVE_UI_PORT']}/agents")
 
 
 @app.command()
