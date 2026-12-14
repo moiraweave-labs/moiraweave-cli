@@ -15,7 +15,7 @@ Use Git, uv and Docker with Compose. The PyPI release 0.3.1 lacks
 with a tested revision that binds local services to 127.0.0.1. No provider key is needed.
 
 ```bash
-uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@ce2987d1df9dd62719e22ce5fbec80a3f381c1b3
+uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@14e140140272ad3420086c1e465098f214cc1fad
 mkdir my-moiraweave-workspace
 cd my-moiraweave-workspace
 moira up
@@ -28,18 +28,34 @@ Open [Agent Console](http://localhost:3000/agents) with `admin` /
 
 For a model-generated reply, [connect Ollama](https://moiraweave-labs.github.io/moiraweave-docs/local-assistant/).
 
-Run `moira doctor` to diagnose startup issues. To stop the demo and retain
-its data, run this from the workspace. Restart with `moira up`.
+Run `moira doctor` to diagnose startup issues. Stop the demo with
+`moira down` and resume with `moira up`.
+
+## Guided setup from this checkout
+
+For the new setup wizard, install the current checkout from the CLI
+repository. Choose a new directory outside the repository.
 
 ```bash
-docker compose -f docker-compose.yml -f .moiraweave/deploy/docker-compose.workloads.yml down
+uv tool install --force --python 3.13 .
+moira setup ../my-agent-workspace
+cd ../my-agent-workspace
+moira up
 ```
 
-## Manage a workspace from this checkout
+Choose the echo demo or provide the base URL of a running agent that
+implements MoiraWeave's generic HTTP adapter. The URL must be reachable
+from the worker container. A raw model API needs an adapter.
 
-The pinned demo above predates these commands. To use the current source,
-run `uv tool install --force --python 3.13 .` from the CLI repository, then
-return to the workspace.
+Setup suggests free ports, shows the plan and waits for confirmation.
+It writes a private workspace without starting services. Use
+`moira setup ../my-agent-workspace --defaults` for unattended setup.
+Add `--agent-endpoint https://agent.example.org` to select an external agent.
+Set port variables in the shell to require specific ports. Within a workspace
+the CLI reads the gateway port from `.env` unless overridden by the shell
+or `--api-url`.
+
+## Manage a workspace
 
 - `moira down` removes the Compose project's containers, including orphaned
   workloads. It keeps named volumes and workspace files. Use a distinct
