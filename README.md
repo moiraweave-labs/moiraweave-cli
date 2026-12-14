@@ -35,6 +35,28 @@ its data, run this from the workspace. Restart with `moira up`.
 docker compose -f docker-compose.yml -f .moiraweave/deploy/docker-compose.workloads.yml down
 ```
 
+## Manage a workspace from this checkout
+
+The pinned demo above predates these commands. To use the current source,
+run `uv tool install --force --python 3.13 .` from the CLI repository, then
+return to the workspace.
+
+- `moira down` removes the Compose project's containers, including orphaned
+  workloads. It keeps named volumes and workspace files. Use a distinct
+  Compose project name per workspace. Stop external model servers separately.
+- `moira restart` recreates containers using the last generated workload
+  configuration. Use `moira up` after editing manifests to regenerate it.
+- `moira upgrade` pulls the configured gateway, worker and UI images for
+  a running stack. It leaves databases, workloads and the CLI alone.
+  Back up first and finish active runs. A failed pull prevents recreation.
+  Pinned tags stay pinned. Local-only images cannot be pulled.
+
+Set `API_GATEWAY_PORT` and `MOIRAWEAVE_UI_PORT` in the workspace
+`.env` to change ports. An explicit `--api-url` overrides the gateway
+readiness URL.
+
+## Diagnostics
+
 Use `moira doctor` whenever the local stack does not start cleanly:
 
 ```bash

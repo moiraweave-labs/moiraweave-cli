@@ -55,7 +55,10 @@ jobs:
         run: |
           test "v$(uv version --short)" = "$TAG"
           uv build
-          uv tool run --from dist/*.whl moira up --help
+          uv tool run --from dist/*.whl moira --version | grep -Fx "MoiraWeave CLI version ${TAG#v}"
+          for command in up down restart upgrade; do
+            uv tool run --from dist/*.whl moira "$command" --help
+          done
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

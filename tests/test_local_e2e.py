@@ -104,7 +104,7 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         up = _run_moira(
             workspace,
             env,
-            ["up", "--api-url", "http://localhost:8100"],
+            ["up"],
             timeout=300,
         )
         assert up.returncode == 0, up.stdout + up.stderr
@@ -146,6 +146,23 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         run_items = json.loads(runs.stdout)
         assert run_items, runs.stdout
         run_id = run_items[0]["run_id"]
+
+        for command in ("down", "up", "restart"):
+            result = _run_moira(workspace, env, [command], timeout=240)
+            assert result.returncode == 0, result.stdout + result.stderr
+            if command == "down":
+                remaining = subprocess.check_output(
+                    [
+                        "docker",
+                        "ps",
+                        "-aq",
+                        "--filter",
+                        f"label=com.docker.compose.project={env['COMPOSE_PROJECT_NAME']}",
+                    ],
+                    text=True,
+                    env=env,
+                )
+                assert not remaining.strip(), remaining
 
         events = _run_moira(
             workspace,
