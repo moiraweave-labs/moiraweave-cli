@@ -76,6 +76,10 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         "REDIS_PORT": "56379",
         "QDRANT_PORT": "56333",
     }
+    original = workspace
+    original_env = env
+    restored = tmp_path / "restored"
+    restore_env = {**env, "COMPOSE_PROJECT_NAME": f"moira-restored-{os.getpid()}"}
     required_images = [
         env.get(
             "MOIRAWEAVE_API_GATEWAY_IMAGE",
@@ -164,6 +168,22 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
                 )
                 assert not remaining.strip(), remaining
 
+        snapshot = str(tmp_path / "snapshot")
+        for args in (
+            ["down"],
+            ["backup", snapshot],
+            ["restore", snapshot, "--verify-only"],
+        ):
+            result = _run_moira(workspace, env, args, timeout=120)
+            assert result.returncode == 0, result.stdout + result.stderr
+        restore = _run_moira(
+            workspace, restore_env, ["restore", snapshot, str(restored)], timeout=120
+        )
+        assert restore.returncode == 0, restore.stdout + restore.stderr
+        workspace, env = restored, restore_env
+        recovered = _run_moira(workspace, env, ["up"], timeout=240)
+        assert recovered.returncode == 0, recovered.stdout + recovered.stderr
+
         events = _run_moira(
             workspace,
             env,
@@ -182,12 +202,15 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         assert artifacts.returncode == 0, artifacts.stdout + artifacts.stderr
         assert "demo-reply.json" in artifacts.stdout
     finally:
-        subprocess.run(
-            ["docker", "compose", "down", "--volumes", "--remove-orphans"],
-            cwd=workspace,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
+        for workspace, env in ((restored, restore_env), (original, original_env)):
+            if not (workspace / "docker-compose.yml").is_file():
+                continue
+            subprocess.run(
+                ["docker", "compose", "down", "--volumes", "--remove-orphans"],
+                cwd=workspace,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
