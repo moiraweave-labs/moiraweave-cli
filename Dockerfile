@@ -1,8 +1,8 @@
 FROM python:3.13-slim
 
 ARG TARGETARCH=amd64
-ARG HELM_VERSION=v4.2.1
-ARG KUBECTL_VERSION=v1.36.2
+ARG HELM_VERSION=v4.3.3
+ARG KUBECTL_VERSION=v1.37.4
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
@@ -26,7 +26,8 @@ RUN apt-get update \
 COPY pyproject.toml uv.lock README.md ./
 COPY moira_cli ./moira_cli
 
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev \
+    && /usr/local/bin/python -m pip uninstall -y pip
 
 ENTRYPOINT ["moira"]
 CMD ["--help"]
