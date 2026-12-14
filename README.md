@@ -55,6 +55,45 @@ Set `API_GATEWAY_PORT` and `MOIRAWEAVE_UI_PORT` in the workspace
 `.env` to change ports. An explicit `--api-url` overrides the gateway
 readiness URL.
 
+## Back up and recover a local workspace
+
+Use the CLI from this checkout. Finish active runs, stop external writers
+and run these commands from a standard local workspace. Use a new directory
+outside the workspace for each snapshot.
+
+```bash
+moira down
+moira backup ../my-snapshot
+moira restore ../my-snapshot --verify-only
+```
+
+The snapshot contains PostgreSQL, Redis and Qdrant data, `.env`,
+`moiraweave.yaml`, `docker-compose.yml`, workloads and artifacts. It excludes
+CLI login tokens, generated deployments, external models and files outside
+these paths. Temporary containers use the stock Redis Alpine image to copy
+the volumes offline. The original workspace stays stopped until `moira up`.
+
+**Keep snapshots private.** They include secrets and conversations and are
+not encrypted. Encrypt them before transfer or off-site storage. SHA-256
+checks detect corruption. Only restore trusted snapshots.
+
+Use a new directory with a distinct Compose project name. If you exported
+`COMPOSE_PROJECT_NAME`, unset it first. Use the same architecture and
+compatible database versions. Restore checks all hashes before writing and
+refuses existing directories or volumes.
+
+```bash
+moira restore ../my-snapshot ../recovered-workspace
+cd ../recovered-workspace
+# Review .env, image versions and port assignments before starting.
+moira up
+moira run list --limit 5
+```
+
+Run only one local stack at a time because the default network and ports
+are shared. Shell overrides, custom mounts, symlinks and external services
+are outside the snapshot scope.
+
 ## Diagnostics
 
 Use `moira doctor` whenever the local stack does not start cleanly:

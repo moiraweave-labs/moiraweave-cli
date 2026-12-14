@@ -10,6 +10,7 @@ import re
 import shutil
 import socket
 import subprocess
+import tarfile
 import time
 from collections import Counter
 from datetime import UTC, datetime
@@ -24,6 +25,7 @@ from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.syntax import Syntax
 
+from moira_cli import backups
 from moira_cli.commands import find_repo_root
 from moira_cli.commands import flow as flow_command_module
 from moira_cli.commands.project import ProjectInitCommand
@@ -4040,6 +4042,52 @@ def _wait_for_local_stack(
             )
 
     return ui_port
+
+
+@app.command()
+def backup(output: pathlib.Path) -> None:
+    """Save an offline local stack, including secrets, to a new private directory."""
+    try:
+        backups.backup(_repo_root(), output)
+    except (
+        OSError,
+        ValueError,
+        tarfile.TarError,
+        subprocess.CalledProcessError,
+    ) as exc:
+        _exit_with_error(f"Backup failed: {exc}")
+    ui.success(
+        f"Backup saved to {output}. Keep it private: it contains .env and database contents."
+    )
+
+
+@app.command()
+def restore(
+    source: pathlib.Path,
+    target: pathlib.Path | None = typer.Argument(None),
+    verify_only: bool = typer.Option(
+        False,
+        "--verify-only",
+        help="Check all hashes without writing files or using Docker.",
+    ),
+) -> None:
+    """Restore a trusted offline backup into a new workspace without starting it."""
+    try:
+        if verify_only:
+            backups.verify(source)
+            ui.success("All backup checksums match.")
+            return
+        if target is None:
+            _exit_with_error("Specify a new target directory or use --verify-only.")
+        backups.restore(source, target)
+    except (
+        OSError,
+        ValueError,
+        tarfile.TarError,
+        subprocess.CalledProcessError,
+    ) as exc:
+        _exit_with_error(f"Restore failed: {exc}")
+    ui.success(f"Restored to {target}. Review .env, then run moira up there.")
 
 
 @app.command()
