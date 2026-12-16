@@ -154,6 +154,36 @@ Run only one local stack at a time because the default network and ports
 are shared. Shell overrides, custom mounts, symlinks and external services
 are outside the snapshot scope.
 
+## Monitor scheduled messages
+
+Use an administrator login for your own sessions. The CLI uses the workspace
+login or a login token supplied through `MOIRA_TOKEN`. API keys cannot read
+personal schedules. The gateway must support `/v1/schedules/attention`.
+
+```bash
+moira schedule check --json
+moira schedule list --attention
+moira schedule list --agent docs --limit 10 --offset 0 --json
+moira schedule pause docs "$SESSION_ID"
+```
+
+Run `moira schedule check --json` from an existing monitor even when the
+browser is closed. Each invocation checks once. The gateway must be running.
+
+| Exit code | Meaning | Output |
+| --- | --- | --- |
+| 0 | All schedules healthy | `{"count": 0}` |
+| 3 | One or more schedules need attention | A count across all pages |
+| 1 | Check failed, for example due to an expired login | Diagnostic text |
+
+Check the exit code before parsing JSON. Treat any unexpected code as a
+monitoring error. The CLI installs no background service.
+
+The list shows the affected agent, session ID and reason without printing
+scheduled messages. Inspect the last run before retrying a delivery. Pausing
+an active schedule stops future deliveries. A message already claimed can
+still run, and a previous failed run may still appear in the incident list.
+
 ## Diagnostics
 
 Use `moira doctor` whenever the local stack does not start cleanly:
