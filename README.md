@@ -165,7 +165,13 @@ moira schedule check --json
 moira schedule list --attention
 moira schedule list --agent docs --limit 10 --offset 0 --json
 moira schedule pause docs "$SESSION_ID"
+moira schedule resume docs "$SESSION_ID" --at 2030-01-03T09:00:00+01:00
 ```
+
+Set `SESSION_ID` to the ID from the list. To resume, choose a future time
+with an explicit UTC offset or Z. The gateway must support `/schedule/resume`.
+Only paused schedules can resume. The original message and repeat interval
+stay unchanged, and missed deliveries are skipped.
 
 Run `moira schedule check --json` from an existing monitor even when the
 browser is closed. Each invocation checks once. The gateway must be running.

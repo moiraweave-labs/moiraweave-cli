@@ -94,7 +94,9 @@ security_user_app = typer.Typer(help="Manage users")
 security_team_app = typer.Typer(help="Manage teams")
 security_api_key_app = typer.Typer(help="Manage API keys")
 env_app = typer.Typer(help="Inspect deployment environments")
-schedule_app = typer.Typer(help="Monitor and pause your scheduled agent messages")
+schedule_app = typer.Typer(
+    help="Monitor, pause and resume your scheduled agent messages"
+)
 ops_app = typer.Typer(help="Inspect operational alerts")
 
 
@@ -3535,6 +3537,33 @@ def schedule_pause(
     if _request_json("POST", url).get("state") != "paused":
         _exit_with_error("Gateway did not confirm the pause.")
     typer.echo(f"Paused schedule for session {session_id}.")
+
+
+@schedule_app.command("resume")
+def schedule_resume(
+    agent: str,
+    session_id: UUID,
+    at: str = typer.Option(
+        ...,
+        "--at",
+        help="Future ISO 8601 time with UTC offset, e.g. 2030-01-03T09:00:00Z.",
+    ),
+    api_url: str = _gateway_option(),
+) -> None:
+    """Resume a paused schedule at a new time, skipping missed deliveries."""
+    try:
+        start = datetime.fromisoformat(at)
+    except ValueError:
+        _exit_with_error("Use an ISO 8601 time such as 2030-01-03T09:00:00Z.")
+    if start.tzinfo is None or start <= datetime.now(UTC):
+        _exit_with_error("Choose a future time with an explicit UTC offset or Z.")
+    url = f"{api_url.rstrip('/')}/v1/agents/{quote(agent, safe='')}/sessions/{session_id}/schedule/resume"
+    response = _request_json("POST", url, {"next_at": start.isoformat()})
+    if response.get("state") != "active":
+        _exit_with_error("Gateway did not confirm the resume.")
+    typer.echo(
+        f"Resumed schedule for session {session_id}. Next delivery at {start.isoformat()}."
+    )
 
 
 @ops_app.command("alerts")
