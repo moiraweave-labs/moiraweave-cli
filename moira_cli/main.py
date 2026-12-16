@@ -25,7 +25,7 @@ from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.syntax import Syntax
 
-from moira_cli import backups, setup as onboarding
+from moira_cli import backups, embeddings, setup as onboarding
 from moira_cli.commands import find_repo_root
 from moira_cli.commands import flow as flow_command_module
 from moira_cli.commands.project import ProjectInitCommand
@@ -2157,6 +2157,35 @@ def _watch_run(run_id: str, api_url: str, timeout: int) -> None:
     _exit_with_error(f"Timed out after {timeout}s watching run {run_id}")
 
 
+def _prepare_embeddings(root: pathlib.Path, compose: dict[str, Any]) -> None:
+    if compose["services"].get("api-gateway") != embeddings.gateway_override():
+        return
+    config = json.loads(
+        _run_command(
+            [
+                "docker",
+                "compose",
+                "-f",
+                "docker-compose.yml",
+                "config",
+                "--format",
+                "json",
+            ],
+            cwd=root,
+        )
+    )
+    image = config["services"]["api-gateway"]["image"]
+    if not (root / embeddings.CACHE / ".ready").is_file():
+        ui.info("Preparing multilingual search (first download about 240 MiB)...")
+    try:
+        embeddings.prepare(root, image)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        _exit_with_error(
+            f"Cannot prepare multilingual search: {exc}",
+            hint="Check Docker and network access, or clear EMBEDDING_MODEL in .env to use keyword search.",
+        )
+
+
 def _render_local_workload_compose(
     manifests: list[dict[str, Any]],
     repo_root: pathlib.Path,
@@ -2253,6 +2282,11 @@ def _render_local_workload_compose(
             service.pop("environment")
         services[str(service_name)] = service
 
+    if (
+        os.getenv("EMBEDDING_MODEL", _dotenv_values(repo_root).get("EMBEDDING_MODEL"))
+        == embeddings.MODEL
+    ):
+        services["api-gateway"] = embeddings.gateway_override()
     compose: dict[str, Any] = {"services": services}
     if networks:
         compose["networks"] = {
@@ -3626,6 +3660,7 @@ def deploy_local(
     output.write_text(yaml.safe_dump(compose, sort_keys=False), encoding="utf-8")
     ui.success(f"Generated {output.relative_to(repo_root)}")
     if up:
+        _prepare_embeddings(repo_root, compose)
         ui.info(
             _run_command(
                 [
@@ -4281,11 +4316,9 @@ def up(
     deploy_root = _deploy_root(repo_root)
     deploy_root.mkdir(parents=True, exist_ok=True)
     output = deploy_root / "docker-compose.workloads.yml"
+    compose = _render_local_workload_compose(manifests, repo_root)
     output.write_text(
-        yaml.safe_dump(
-            _render_local_workload_compose(manifests, repo_root),
-            sort_keys=False,
-        ),
+        yaml.safe_dump(compose, sort_keys=False),
         encoding="utf-8",
     )
     ui.success(f"Generated {output.relative_to(repo_root)}")
@@ -4302,6 +4335,7 @@ def up(
                 ),
             )
 
+    _prepare_embeddings(repo_root, compose)
     ui.info("Starting local platform, UI, and workload services...")
     compose_output = _run_command(
         [*_local_compose(repo_root), "up", "-d"], cwd=repo_root
@@ -4360,6 +4394,11 @@ def setup(
     defaults: bool = typer.Option(
         False, "--defaults", help="Use available ports without prompting."
     ),
+    semantic: bool = typer.Option(
+        False,
+        "--semantic",
+        help="Download a multilingual document encoder (~240 MiB) on first moira up.",
+    ),
     endpoint: str | None = typer.Option(
         None,
         "--agent-endpoint",
@@ -4389,9 +4428,13 @@ def setup(
         typer.echo(f"Workspace: {root}\nAgent: {template}")
         for key, port in ports.items():
             typer.echo(f"  {key}={port}")
+        if semantic:
+            typer.echo(
+                "Multilingual document search enabled. First startup downloads about 240 MiB."
+            )
         if not defaults:
             typer.confirm("Create this workspace", default=True, abort=True)
-        onboarding.initialize(root, ports)
+        onboarding.initialize(root, ports, semantic=semantic)
         _ensure_agent_template(root, template, endpoint=endpoint)
     except (ValueError, OSError) as exc:
         _exit_with_error(f"Setup failed: {exc}")

@@ -108,6 +108,7 @@ def scaffold_workspace_structure(repo_root: Path) -> None:
         ".pytest_cache/",
         ".mypy_cache/",
         ".moiraweave/auth.json",
+        ".moiraweave/models/",
         ".moiraweave/artifacts/*",
         "!.moiraweave/artifacts/.gitkeep",
     ]
