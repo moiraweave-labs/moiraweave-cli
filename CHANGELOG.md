@@ -2,6 +2,27 @@
 
 > **Migration notice (2026-05-20)**: The CLI command was previously `inferflow`. It is now `moira`. No legacy aliases are maintained.
 
+## [0.3.3](https://github.com/moiraweave-labs/moiraweave-cli/compare/v0.3.2...v0.3.3) (2026-12-16)
+
+
+### Features
+
+* back up and restore offline local workspaces with integrity checks ([#14](https://github.com/moiraweave-labs/moiraweave-cli/issues/14)) ([14e1401](https://github.com/moiraweave-labs/moiraweave-cli/commit/14e140140272ad3420086c1e465098f214cc1fad))
+* guide local setup and discover workspace ports across CLI commands ([#15](https://github.com/moiraweave-labs/moiraweave-cli/issues/15)) ([ad66324](https://github.com/moiraweave-labs/moiraweave-cli/commit/ad66324f8725d69c855a911f2f414cf18725f704))
+* manage local stack lifecycle and verify installed CLI releases ([#13](https://github.com/moiraweave-labs/moiraweave-cli/issues/13)) ([e083b41](https://github.com/moiraweave-labs/moiraweave-cli/commit/e083b416e4363f35b5d7a1631fc954c308a8ab97))
+
+
+### Bug Fixes
+
+* keep demo services local and test the checkout before distribution ([ce2987d](https://github.com/moiraweave-labs/moiraweave-cli/commit/ce2987d1df9dd62719e22ce5fbec80a3f381c1b3))
+* scan the CLI image before publishing and document a working install ([#11](https://github.com/moiraweave-labs/moiraweave-cli/issues/11)) ([78d9f24](https://github.com/moiraweave-labs/moiraweave-cli/commit/78d9f24416acaaa78338a03cc9cb8acf271fcec7))
+
+
+### Documentation
+
+* clarify PyPI install boundary ([ee33c1a](https://github.com/moiraweave-labs/moiraweave-cli/commit/ee33c1af66247bb60ebb2bf130930a9c6934ca2b))
+* illustrate run history and distinguish the demo from local inference ([#12](https://github.com/moiraweave-labs/moiraweave-cli/issues/12)) ([0ae06a8](https://github.com/moiraweave-labs/moiraweave-cli/commit/0ae06a852d17aada58ac3e45d2046a5f3e063675))
+
 ## [0.3.2](https://github.com/moiraweave-labs/moiraweave-cli/compare/v0.3.1...v0.3.2) (2026-06-30)
 
 
