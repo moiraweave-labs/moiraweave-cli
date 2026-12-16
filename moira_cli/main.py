@@ -2296,7 +2296,9 @@ def _render_local_workload_compose(
     compose: dict[str, Any] = {"services": services}
     if networks:
         compose["networks"] = {
-            network: {"name": network} for network in sorted(networks)
+            # Inherit the platform network, including legacy explicit names.
+            network: {} if network == "moiraweave-net" else {"name": network}
+            for network in sorted(networks)
         }
     return compose
 

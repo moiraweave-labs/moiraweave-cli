@@ -425,7 +425,14 @@ def test_render_compose_supports_multiple_real_agent_templates(
     assert services["openclaw"]["volumes"] == [
         f"{tmp_path / '.moiraweave' / 'artifacts' / 'openclaw'}:/workspace"
     ]
-    assert compose["networks"] == {"moiraweave-net": {"name": "moiraweave-net"}}
+    assert compose["networks"] == {"moiraweave-net": {}}
+
+
+def test_explicit_workload_network_keeps_its_name(tmp_path: Path) -> None:
+    manifest = _agent_template_manifest("hermes")
+    manifest["spec"]["deployment"]["localNetwork"] = "custom-net"
+    compose = _render_local_workload_compose([manifest], tmp_path)
+    assert compose["networks"] == {"custom-net": {"name": "custom-net"}}
 
 
 def test_doctor_report_blocks_missing_docker(
