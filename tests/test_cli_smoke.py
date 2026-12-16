@@ -406,7 +406,7 @@ class TestCLIWorkloads:
         parsed = yaml.safe_load(generated.read_text(encoding="utf-8"))
         assert "mock-agent" in parsed["services"]
         assert parsed["services"]["mock-agent"]["networks"] == ["moiraweave-net"]
-        assert parsed["networks"]["moiraweave-net"]["name"] == "moiraweave-net"
+        assert parsed["networks"]["moiraweave-net"] == {}
 
     def test_init_compose_includes_integrated_ui(
         self, initialized_workspace: Path
@@ -432,7 +432,7 @@ class TestCLIWorkloads:
             for port in service.get("ports", []):
                 assert port.startswith("127.0.0.1:")
         assert ui["networks"] == ["moiraweave-net"]
-        assert compose["networks"]["moiraweave-net"]["name"] == "moiraweave-net"
+        assert compose["networks"]["moiraweave-net"] == {}
 
     def test_workload_preflight_prints_api_action_guide(
         self, monkeypatch: pytest.MonkeyPatch

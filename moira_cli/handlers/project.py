@@ -135,8 +135,7 @@ volumes:
   postgres_data:
 
 networks:
-  moiraweave-net:
-    name: moiraweave-net
+  moiraweave-net: {}
 """
 
 

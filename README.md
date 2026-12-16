@@ -92,6 +92,21 @@ Backups exclude `.moiraweave/models/`. After restoring a backup, copy this
 directory from the original trusted workspace for offline use, or allow the
 first startup to download the encoder again.
 
+## Run two local workspaces
+
+With this checkout, new workspaces use a separate Docker network per Compose
+project. Give each directory a distinct project name. Start the first stack
+before running `moira setup` for the second so setup can select free ports.
+If two directories share a basename, set distinct `COMPOSE_PROJECT_NAME`
+values in their respective `.env` files before first startup. Changing the
+project name later also changes which data volumes Compose uses.
+
+Older workspaces keep their original network. To migrate a generated workspace,
+run `moira down`, remove only the nested `name: moiraweave-net` line under
+`networks` in `docker-compose.yml`, then use this CLI to run `moira up`.
+Reconnect any separately managed model containers to the new network.
+Custom workload network names remain explicit.
+
 ## Manage a workspace
 
 - `moira down` removes the Compose project's containers, including orphaned

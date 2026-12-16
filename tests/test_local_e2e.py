@@ -125,6 +125,15 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
         )
         assert up.returncode == 0, up.stdout + up.stderr
 
+        network = f"{env['COMPOSE_PROJECT_NAME']}_moiraweave-net"
+        details = subprocess.check_output(
+            ["docker", "network", "inspect", network], env=env, text=True
+        )
+        members = json.loads(details)[0]["Containers"].values()
+        names = {member["Name"] for member in members}
+        for service in ("worker", "api-gateway", "demo-agent"):
+            assert f"{env['COMPOSE_PROJECT_NAME']}-{service}-1" in names
+
         chat = _run_moira(
             workspace,
             env,
