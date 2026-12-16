@@ -55,6 +55,40 @@ Set port variables in the shell to require specific ports. Within a workspace
 the CLI reads the gateway port from `.env` unless overridden by the shell
 or `--api-url`.
 
+## Search documents across languages
+
+With the CLI installed from this checkout, opt in when creating a workspace.
+
+```bash
+moira setup ../multilingual --defaults --semantic
+cd ../multilingual
+moira up
+```
+
+Setup writes configuration only. On first startup, a temporary container
+uses the configured gateway image to download and test multilingual MiniLM
+(about 240 MiB). Only the model cache is mounted during this step. Subsequent
+starts mount the cache read-only and use the encoder offline. Workspaces
+without this option keep keyword matching by default.
+
+For an existing workspace, set the following value in `.env` and run
+`moira up` to regenerate the Compose override.
+
+```dotenv
+EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+```
+
+Sign in as an administrator and attach documents to your own Ollama or
+OpenAI-compatible agent session with MCP disabled. The echo demo does
+not answer questions about files. Check for **Semantic search** in the
+document dialog. Excerpts still go to the chat provider you configured.
+
+To return to keyword search, clear `EMBEDDING_MODEL` and run `moira up`.
+Replace previously attached files after changing modes to reindex them.
+Backups exclude `.moiraweave/models/`. After restoring a backup, copy this
+directory from the original trusted workspace for offline use, or allow the
+first startup to download the encoder again.
+
 ## Manage a workspace
 
 - `moira down` removes the Compose project's containers, including orphaned

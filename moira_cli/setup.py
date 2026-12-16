@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 import typer
 
+from moira_cli import embeddings
 from moira_cli.handlers.project import ProjectHandler
 
 PLATFORM_PORTS = {
@@ -76,7 +77,7 @@ def validate_endpoint(endpoint: str) -> None:
         )
 
 
-def initialize(root: Path, ports: dict[str, int]) -> None:
+def initialize(root: Path, ports: dict[str, int], *, semantic: bool = False) -> None:
     root.mkdir(mode=0o700)
     ProjectHandler(repo_root=root).init_workspace()
     env = root / ".env"
@@ -84,6 +85,8 @@ def initialize(root: Path, ports: dict[str, int]) -> None:
     lines = env.read_text().splitlines()
     for i, line in enumerate(lines):
         key = line.partition("=")[0]
+        if semantic and key == "EMBEDDING_MODEL":
+            lines[i] = f"EMBEDDING_MODEL={embeddings.MODEL}"
         if key in ports:
             lines[i] = f"{key}={ports[key]}"
     env.write_text("\n".join(lines) + "\n")
