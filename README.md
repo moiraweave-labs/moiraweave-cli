@@ -4,32 +4,35 @@ Create a workspace, start the platform and send your first message from
 the terminal. The dashboard shares the same run history, so a teammate
 can inspect a failed job without reproducing it.
 
-[Command walkthrough](https://moiraweave-labs.github.io/moiraweave-docs/quickstart/) · [Connect a local model](https://moiraweave-labs.github.io/moiraweave-docs/local-assistant/)
+[Command walkthrough](https://moiraweave-labs.github.io/moiraweave-docs/quickstart/) · [Connect a local model](https://moiraweave-labs.github.io/moiraweave-docs/model-agent/)
 
 ![Run history for the demo agent and a local Ollama assistant](assets/runs.png)
 
 ## Try the demo agent
 
-Use Git, uv and Docker with Compose. The PyPI release 0.3.1 lacks
-`moira up`. This command replaces any existing uv installation of the CLI
-with a tested revision that binds local services to 127.0.0.1. No provider key is needed.
+Use Git, uv and Docker with Compose. The first command replaces an existing
+uv tool installation of the CLI. Setup chooses free local ports. The demo
+works without a model or provider credentials.
 
 ```bash
-uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@14e140140272ad3420086c1e465098f214cc1fad
-mkdir my-moiraweave-workspace
+uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@87c94efab41c2c1990f5616dd61399937ee15e1d
+moira setup my-moiraweave-workspace --defaults
 cd my-moiraweave-workspace
+docker compose pull api-gateway worker ui
 moira up
 moira agent chat demo-agent "hello" --watch
 ```
 
-Open [Agent Console](http://localhost:3000/agents) with `admin` /
-`demo-password` for local testing. The demo echoes the message and registers metadata for
-`demo-reply.json`. Choose **Inspect** to see events and artifact details.
+Open the URL printed by setup (usually [Agents](http://localhost:3000/agents)).
+Sign in with `admin` / `demo-password` for local testing. The demo echoes the
+message. Choose **Inspect** to see events and the `demo-reply.json` artifact.
 
-For a model-generated reply, [connect Ollama](https://moiraweave-labs.github.io/moiraweave-docs/local-assistant/).
+For generated replies, [create a model agent](https://moiraweave-labs.github.io/moiraweave-docs/model-agent/).
+You can [schedule a follow-up](https://moiraweave-labs.github.io/moiraweave-docs/schedules/)
+and check for incidents with `moira schedule check --json`.
 
-Run `moira doctor` to diagnose startup issues. Stop the demo with
-`moira down` and resume with `moira up`.
+Run `moira doctor` to diagnose startup issues. Use `moira down` to stop the
+workspace and retain its data. Restart with `moira up`.
 
 ## Guided setup from this checkout
 
