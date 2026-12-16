@@ -8,6 +8,7 @@ import tarfile
 import uuid
 from pathlib import Path
 
+from moira_cli.handlers.project import renew_restored_project
 from moira_cli.io import load_moiraweave_config
 
 VOLUMES = ("postgres_data", "redis_data", "qdrant_data")
@@ -155,6 +156,7 @@ def restore(source: Path, target: Path) -> None:
             for member in archive:
                 _regular(member)
                 archive.extract(member, target, filter="data")
+        renew_restored_project(target)
         project = _project(target, restoring=True)
         for key in VOLUMES:
             volume = f"{project}_{key}"
