@@ -18,6 +18,8 @@ from threading import Event, Thread
 from typing import Any, NoReturn
 from urllib.parse import quote, urlencode, urlparse
 
+from uuid import UUID
+
 import httpx
 import typer
 import yaml
@@ -92,6 +94,7 @@ security_user_app = typer.Typer(help="Manage users")
 security_team_app = typer.Typer(help="Manage teams")
 security_api_key_app = typer.Typer(help="Manage API keys")
 env_app = typer.Typer(help="Inspect deployment environments")
+schedule_app = typer.Typer(help="Monitor and pause your scheduled agent messages")
 ops_app = typer.Typer(help="Inspect operational alerts")
 
 
@@ -120,6 +123,7 @@ app.add_typer(demo_app, name="demo")
 app.add_typer(secrets_app, name="secrets")
 app.add_typer(security_app, name="security")
 app.add_typer(env_app, name="env")
+app.add_typer(schedule_app, name="schedule")
 app.add_typer(ops_app, name="ops")
 agent_app.add_typer(agent_session_app, name="session")
 security_app.add_typer(security_user_app, name="user")
@@ -3439,6 +3443,98 @@ def run_dead_letter_replay(
         f"{response.get('replayed_message_id', '-')}"
     )
     _print_json(response)
+
+
+@schedule_app.command("check")
+def schedule_check(
+    api_url: str = _gateway_option(),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """Check all your schedules. Exit 0 if healthy, 3 for incidents, 1 on error."""
+    count = _request_json("GET", f"{api_url.rstrip('/')}/v1/schedules/attention").get(
+        "count"
+    )
+    if type(count) is not int or count < 0:
+        _exit_with_error("Invalid schedule count from gateway.")
+    if json_output:
+        typer.echo(json.dumps({"count": count}))
+    else:
+        typer.echo(f"Schedules needing attention: {count}")
+        if count:
+            typer.echo("Inspect with moira schedule list --attention")
+    if count:
+        raise typer.Exit(3)
+
+
+@schedule_app.command("list")
+def schedule_list(
+    attention: bool = typer.Option(False, "--attention", help="Only show incidents."),
+    agent: str | None = typer.Option(
+        None, "--agent", help="Match part of an agent name."
+    ),
+    limit: int = typer.Option(25, min=1, max=100),
+    offset: int = typer.Option(0, min=0),
+    api_url: str = _gateway_option(),
+    json_output: bool = typer.Option(False, "--json"),
+) -> None:
+    """List your schedules without message content."""
+    params = {
+        "state": "attention" if attention else "all",
+        "limit": str(limit),
+        "offset": str(offset),
+    }
+    if agent:
+        params["agent"] = agent
+    rows = _request_json(
+        "GET", f"{api_url.rstrip('/')}/v1/schedules?{urlencode(params)}"
+    ).get("data")
+    if not isinstance(rows, list) or not all(
+        isinstance(row, dict)
+        and all(
+            row.get(key) for key in ("session_id", "agent_name", "state", "next_at")
+        )
+        for row in rows
+    ):
+        _exit_with_error("Invalid schedule list from gateway.")
+    fields = (
+        "agent_name",
+        "session_id",
+        "state",
+        "attention_reason",
+        "next_at",
+        "every_minutes",
+        "last_run_id",
+        "last_run_status",
+        "last_at",
+    )
+    if json_output:
+        typer.echo(json.dumps([{key: row.get(key) for key in fields} for row in rows]))
+        return
+    if not rows:
+        typer.echo("No matching schedules on this page.")
+    for row in rows:
+        typer.echo(f"{row['agent_name']}  {row['session_id']}  {row['state']}")
+        if row.get("attention_reason"):
+            typer.echo(f"  Needs attention: {row['attention_reason']}")
+        if row["state"] == "active":
+            typer.echo(f"  Next delivery: {row['next_at']}")
+        if row.get("last_run_id"):
+            typer.echo(
+                f"  Last run: {row['last_run_id']} ({row.get('last_run_status') or 'unknown'})"
+            )
+
+
+@schedule_app.command("pause")
+def schedule_pause(
+    agent: str,
+    session_id: UUID,
+    api_url: str = _gateway_option(),
+) -> None:
+    """Pause future deliveries. Already claimed messages can still run."""
+    url = f"{api_url.rstrip('/')}/v1/agents/{quote(agent, safe='')}/sessions/{session_id}/schedule/pause"
+    if _request_json("POST", url).get("state") != "paused":
+        _exit_with_error("Gateway did not confirm the pause.")
+    typer.echo(f"Paused schedule for session {session_id}.")
 
 
 @ops_app.command("alerts")
