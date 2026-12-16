@@ -15,7 +15,7 @@ uv tool installation of the CLI. Setup chooses free local ports. The demo
 works without a model or provider credentials.
 
 ```bash
-uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@87c94efab41c2c1990f5616dd61399937ee15e1d
+uv tool install --force --python 3.13 git+https://github.com/moiraweave-labs/moiraweave-cli.git@60015bacf13474d8241f83fa4dbe8d924d9350ba
 moira setup my-moiraweave-workspace --defaults
 cd my-moiraweave-workspace
 docker compose pull api-gateway worker ui
@@ -94,7 +94,7 @@ first startup to download the encoder again.
 
 ## Run two local workspaces
 
-With this checkout, setup writes a unique Compose project name at the top
+Setup writes a unique Compose project name at the top
 of each new `docker-compose.yml`. Two independent workspaces can use the
 same directory name, such as `client-a/demo` and `client-b/demo`. They
 get separate networks and volumes. Start the first stack before setting
