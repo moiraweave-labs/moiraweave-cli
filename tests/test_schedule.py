@@ -83,3 +83,33 @@ def test_pause(request_json):
     )
     request_json.return_value = {"state": "active"}
     assert runner.invoke(main.app, ["schedule", "pause", "docs", sid]).exit_code == 1
+
+
+def test_resume(request_json):
+    request_json.return_value = {"state": "active", "message": "secret"}
+    at = "2099-01-01T10:00:00+05:30"
+    args = ["schedule", "resume", "docs", sid, "--at", at]
+    result = runner.invoke(main.app, args)
+    assert (
+        result.exit_code == 0 and at in result.stdout and "secret" not in result.output
+    )
+    method, url, payload = request_json.call_args.args
+    assert method == "POST" and url.endswith(
+        f"/v1/agents/docs/sessions/{sid}/schedule/resume"
+    )
+    assert payload == {"next_at": at}
+    request_json.return_value = {"state": "paused"}
+    assert runner.invoke(main.app, args).exit_code == 1
+
+
+@pytest.mark.parametrize(
+    "at", ["invalid", "2099-10-10T00:00:00", "2000-01-01T10:00:00Z"]
+)
+def test_resume_requires_future_time_with_offset(request_json, at):
+    assert (
+        runner.invoke(
+            main.app, ["schedule", "resume", "docs", sid, "--at", at]
+        ).exit_code
+        == 1
+    )
+    request_json.assert_not_called()
