@@ -96,3 +96,19 @@ def test_conflicting_environment(
     result = CliRunner().invoke(main.app, ["setup", "example", "--defaults"])
     assert result.exit_code == 1
     assert not root.exists()
+
+
+def test_same_basename_has_distinct_stable_project_names(root: Path) -> None:
+    projects = []
+    for parent in ("one", "two"):
+        path = root.parent / parent / "Demo Space"
+        path.parent.mkdir()
+        result = CliRunner().invoke(main.app, ["setup", str(path), "--defaults"])
+        assert result.exit_code == 0, result.output
+        compose = path / "docker-compose.yml"
+        project = yaml.safe_load(compose.read_text())["name"]
+        assert project.startswith("mw-demo-space-")
+        projects.append(project)
+        moved = path.rename(path.parent / "moved")
+        assert yaml.safe_load((moved / compose.name).read_text())["name"] == project
+    assert projects[0] != projects[1]

@@ -94,12 +94,16 @@ first startup to download the encoder again.
 
 ## Run two local workspaces
 
-With this checkout, new workspaces use a separate Docker network per Compose
-project. Give each directory a distinct project name. Start the first stack
-before running `moira setup` for the second so setup can select free ports.
-If two directories share a basename, set distinct `COMPOSE_PROJECT_NAME`
-values in their respective `.env` files before first startup. Changing the
-project name later also changes which data volumes Compose uses.
+With this checkout, setup writes a unique Compose project name at the top
+of each new `docker-compose.yml`. Two independent workspaces can use the
+same directory name, such as `client-a/demo` and `client-b/demo`. They
+get separate networks and volumes. Start the first stack before setting
+up the second so setup can select free ports.
+
+Keep the generated name when moving a workspace. To create a separate copy,
+use backup and restore. Copying the directory also copies its project name.
+A shell or `.env` override of `COMPOSE_PROJECT_NAME` takes precedence. Sharing
+an override can direct both workspaces to the same containers and data.
 
 Older workspaces keep their original network. To migrate a generated workspace,
 run `moira down`, remove only the nested `name: moiraweave-net` line under
@@ -155,7 +159,9 @@ the volumes offline. The original workspace stays stopped until `moira up`.
 not encrypted. Encrypt them before transfer or off-site storage. SHA-256
 checks detect corruption. Only restore trusted snapshots.
 
-Use a new directory with a distinct Compose project name. If you exported
+Restore to a new directory. The CLI replaces its generated project name
+before creating volumes. For legacy or customized Compose files, choose a
+distinct project name yourself. If you exported
 `COMPOSE_PROJECT_NAME`, unset it first. Use the same architecture and
 compatible database versions. Restore checks all hashes before writing and
 refuses existing directories or volumes.
@@ -168,8 +174,10 @@ moira up
 moira run list --limit 5
 ```
 
-Run only one local stack at a time because the default network and ports
-are shared. Shell overrides, custom mounts, symlinks and external services
+A restore keeps the original port assignments. Change them in the restored
+`.env` before running both stacks together. Keep older stacks with a shared
+network offline while testing their restored copies. Shell overrides, custom
+mounts, symlinks and external services
 are outside the snapshot scope.
 
 ## Monitor scheduled messages

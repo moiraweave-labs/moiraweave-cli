@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import pathlib
+import re
+import secrets
 from typing import Any
 
 from moira_cli.handlers import BaseHandler
@@ -207,6 +209,22 @@ class ProjectHandler(BaseHandler):
         }
 
 
+def _project_header(root: pathlib.Path) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", root.name.lower()).strip("-")[:32] or "local"
+    return f"name: mw-{slug}-{secrets.token_hex(8)}  # moira-generated-project\n"
+
+
+def renew_restored_project(root: pathlib.Path) -> None:
+    """Give a restored workspace its own volumes without rewriting custom Compose files."""
+    path = root / "docker-compose.yml"
+    header, _, body = path.read_bytes().partition(b"\n")
+    if re.fullmatch(
+        rb"name: mw-[a-z0-9-]+-[a-f0-9]{16}  # moira-generated-project",
+        header.rstrip(b"\r"),
+    ):
+        path.write_bytes(_project_header(root).encode() + body)
+
+
 def _write_docker_compose(repo_root: pathlib.Path) -> None:
     """Write docker-compose.yml to the workspace root if it does not exist.
 
@@ -214,4 +232,6 @@ def _write_docker_compose(repo_root: pathlib.Path) -> None:
     """
     compose_path = repo_root / "docker-compose.yml"
     if not compose_path.exists():
-        compose_path.write_text(_COMPOSE_CONTENT, encoding="utf-8")
+        compose_path.write_text(
+            _project_header(repo_root) + _COMPOSE_CONTENT, encoding="utf-8"
+        )

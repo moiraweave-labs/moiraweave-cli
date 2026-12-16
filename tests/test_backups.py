@@ -90,3 +90,31 @@ def test_reject_links_and_remove_partial_backup(
     with pytest.raises(ValueError, match="Unsupported link"):
         backups.backup(workspace, output)
     assert not output.exists()
+
+
+def test_restore_renews_generated_project_before_volume_checks(
+    workspace: Path, snapshot: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = (workspace / "docker-compose.yml").read_bytes()
+    target = snapshot.parent / "recovered"
+
+    def check(root: Path, *, restoring: bool) -> str:
+        assert restoring
+        content = (root / "docker-compose.yml").read_bytes()
+        assert content.startswith(b"name: mw-recovered-")
+        assert content.partition(b"\n")[2] == original.partition(b"\n")[2]
+        raise ValueError("checked new name")
+
+    monkeypatch.setattr(backups, "_project", check)
+    with pytest.raises(ValueError, match="checked new name"):
+        backups.restore(snapshot, target)
+    assert (workspace / "docker-compose.yml").read_bytes() == original
+
+
+@pytest.mark.parametrize("header", ["", "name: user-defined\n"])
+def test_preserve_legacy_and_custom_names(tmp_path: Path, header: str) -> None:
+    compose = tmp_path / "docker-compose.yml"
+    content = header + "services: {}\n"
+    compose.write_text(content)
+    backups.renew_restored_project(tmp_path)
+    assert compose.read_text() == content
