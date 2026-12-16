@@ -176,6 +176,9 @@ def test_moira_up_demo_agent_chat_fresh_workspace(tmp_path: Path) -> None:
                 )
                 assert not remaining.strip(), remaining
 
+        upgrade = _run_moira(workspace, env, ["upgrade", "--no-pull"], timeout=240)
+        assert upgrade.returncode == 0, upgrade.stdout + upgrade.stderr
+
         snapshot = str(tmp_path / "snapshot")
         for args in (
             ["down"],
