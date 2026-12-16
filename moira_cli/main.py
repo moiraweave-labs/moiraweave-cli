@@ -4107,7 +4107,9 @@ def down() -> None:
     )
 
 
-def _refresh_stack(api_url: str | None, wait_timeout: int, *, upgrade: bool) -> None:
+def _refresh_stack(
+    api_url: str | None, wait_timeout: int, *, upgrade: bool, pull: bool = True
+) -> None:
     root = _repo_root()
     compose = _local_compose(root)
     if not (_deploy_root(root) / "docker-compose.workloads.yml").is_file():
@@ -4123,9 +4125,25 @@ def _refresh_stack(api_url: str | None, wait_timeout: int, *, upgrade: bool) -> 
                 "Platform dependencies are stopped.", hint="Run moira up first."
             )
         services = ["api-gateway", "worker", "ui"]
-        ui.info("Pulling the configured gateway, worker and UI images...")
-        _run_command([*compose, "pull", *services], cwd=root)
-        args = ["up", "-d", "--no-deps", *services]
+        if pull:
+            ui.info("Pulling the configured gateway, worker and UI images...")
+            _run_command([*compose, "pull", *services], cwd=root)
+        else:
+            config = json.loads(
+                _run_command([*compose, "config", "--format", "json"], cwd=root)
+            )
+            for service in services:
+                image = config["services"].get(service, {}).get("image")
+                if not image:
+                    _exit_with_error(f"Missing configured image for {service}.")
+                _run_command(
+                    ["docker", "image", "inspect", "--format", "{{.Id}}", "--", image],
+                    cwd=root,
+                )
+        # Both processes migrate the same database on startup. Stop the old
+        # binaries before either new process can advance its schema.
+        _run_command([*compose, "stop", *services], cwd=root)
+        args = ["up", "-d", "--no-deps", "--pull", "never", "--no-build", *services]
     else:
         args = ["up", "-d", "--force-recreate"]
     _run_command([*compose, *args], cwd=root)
@@ -4146,13 +4164,18 @@ def restart(
 
 @app.command()
 def upgrade(
+    pull: bool = typer.Option(
+        True,
+        "--pull/--no-pull",
+        help="Pull images or use only images already present locally.",
+    ),
     api_url: str | None = typer.Option(None, help="Override the local gateway URL."),
     wait_timeout: int = typer.Option(
         90, min=1, help="Seconds to wait for the gateway."
     ),
 ) -> None:
     """Refresh gateway, worker and UI images on a running stack. Back up first."""
-    _refresh_stack(api_url, wait_timeout, upgrade=True)
+    _refresh_stack(api_url, wait_timeout, upgrade=True, pull=pull)
 
 
 @app.command()

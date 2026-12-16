@@ -65,7 +65,17 @@ or `--api-url`.
 - `moira upgrade` pulls the configured gateway, worker and UI images for
   a running stack. It leaves databases, workloads and the CLI alone.
   Back up first and finish active runs. A failed pull prevents recreation.
-  Pinned tags stay pinned. Local-only images cannot be pulled.
+  Pinned tags stay pinned.
+- Use `moira upgrade --no-pull` for local builds or offline installations.
+  Set the three image references in the workspace `.env` first. The CLI
+  checks that Docker has each image before stopping any service. It skips
+  registry pulls and builds.
+
+Both upgrade modes briefly stop the gateway, worker and UI before starting
+the configured versions together. This keeps old processes away from a
+database migration. If startup fails, inspect `docker compose logs api-gateway
+worker` before retrying. An older image may require restoring the matching
+database backup.
 
 Set `API_GATEWAY_PORT` and `MOIRAWEAVE_UI_PORT` in the workspace
 `.env` to change ports. An explicit `--api-url` overrides the gateway
